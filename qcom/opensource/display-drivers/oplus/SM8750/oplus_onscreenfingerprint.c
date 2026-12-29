@@ -859,12 +859,14 @@ static int oplus_ofp_panel_cmd_set_nolock(void *dsi_panel, enum dsi_cmd_set_type
 		}
 
 		/* recovery backlight level */
-		OPLUS_OFP_TRACE_BEGIN("dsi_panel_set_backlight");
-		rc = dsi_panel_set_backlight(panel, panel->bl_config.bl_level);
-		OPLUS_OFP_TRACE_END("dsi_panel_set_backlight");
-		if (rc) {
-			OFP_ERR("unable to set backlight\n");
-			goto error;
+		if (panel->bl_config.bl_level > 0) {
+			OPLUS_OFP_TRACE_BEGIN("dsi_panel_set_backlight");
+			rc = dsi_panel_set_backlight(panel, panel->bl_config.bl_level);
+			OPLUS_OFP_TRACE_END("dsi_panel_set_backlight");
+			if (rc) {
+				OFP_ERR("unable to set backlight\n");
+				goto error;
+			}
 		}
 
 		/*
@@ -1952,15 +1954,15 @@ static int oplus_ofp_hbm_wait_handle(void *sde_connector, bool hbm_en)
 			}
 		}
 	} else {
-		/* wait 1 te ,then send hbm off cmds in the second half of the frame */
-		te_count = 1;
-		delay_us = (us_per_frame >> 1) + 700;
+		/* Flush HBM off immediately so panels do not flash after dim layer removal */
+		te_count = 0;
+		delay_us = 0;
 	}
 
 	OFP_INFO("te_count=%d, delay_us=%u\n", te_count, delay_us);
 	if (oplus_ofp_video_mode_aod_fod_is_enabled()) {
 		OFP_INFO("video mode seed hbm cmd no need wait vblank\n");
-	} else {
+	} else if (te_count || delay_us) {
 		rc = oplus_ofp_vblank_wait(c_conn, te_count, delay_us);
 		if (rc) {
 			OFP_ERR("oplus_ofp_vblank_wait failed\n");
@@ -2927,6 +2929,7 @@ bool oplus_ofp_backlight_filter(void *dsi_panel, unsigned int bl_level)
 	if (oplus_ofp_get_hbm_state()) {
 		if (!bl_level) {
 			p_oplus_ofp_params->hbm_mode = 0;
+			p_oplus_ofp_params->hbm_enable = 0;
 			OFP_INFO("oplus_ofp_hbm_mode:%u\n", p_oplus_ofp_params->hbm_mode);
 			OPLUS_OFP_TRACE_INT("oplus_ofp_hbm_mode", p_oplus_ofp_params->hbm_mode);
 			if (oplus_ofp_local_hbm_is_enabled()) {
@@ -2935,6 +2938,11 @@ bool oplus_ofp_backlight_filter(void *dsi_panel, unsigned int bl_level)
 					if (rc) {
 						OFP_ERR("[%s] failed to send DSI_CMD_LHBM_PRESSED_ICON_OFF cmds, rc=%d\n", panel->name, rc);
 					}
+				}
+			} else if (oplus_ofp_get_hbm_state()) {
+				rc = oplus_ofp_panel_cmd_set_nolock(dsi_panel, DSI_CMD_HBM_OFF);
+				if (rc) {
+					OFP_ERR("[%s] failed to send DSI_CMD_HBM_OFF cmds, rc=%d\n", panel->name, rc);
 				}
 			}
 			oplus_ofp_set_hbm_state(false);
@@ -3547,6 +3555,10 @@ int oplus_ofp_power_mode_handle(void *dsi_display, int power_mode)
 		break;
 
 	case SDE_MODE_DPMS_OFF:
+		p_oplus_ofp_params->hbm_enable = 0;
+		if (oplus_ofp_get_hbm_state()) {
+			oplus_ofp_set_hbm_state(false);
+		}
 		if (p_oplus_ofp_params->doze_active) {
 			p_oplus_ofp_params->doze_active = false;
 			OFP_INFO("oplus_ofp_doze_active:%d\n", p_oplus_ofp_params->doze_active);
