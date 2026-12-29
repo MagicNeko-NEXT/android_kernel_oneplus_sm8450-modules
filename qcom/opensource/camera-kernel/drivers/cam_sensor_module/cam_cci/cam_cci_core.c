@@ -865,7 +865,7 @@ int32_t cam_cci_data_queue_burst_apply(struct cci_device *cci_dev,
 	return 0;
 }
 
-static int32_t cam_cci_data_queue_burst(struct cci_device *cci_dev,
+static int32_t __maybe_unused cam_cci_data_queue_burst(struct cci_device *cci_dev,
 	struct cam_cci_ctrl *c_ctrl, enum cci_i2c_queue_t queue,
 	enum cci_i2c_sync sync_en)
 {
@@ -2063,22 +2063,16 @@ static int32_t cam_cci_i2c_write(struct v4l2_subdev *sd,
 			cci_dev->soc_info.index, master, queue, c_ctrl->cci_info->retries, CCI_I2C_READ_MAX_RETRIES);
 		goto ERROR;
 	}
-	if (c_ctrl->cmd == MSM_CCI_I2C_WRITE_BURST) {
-		rc = cam_cci_data_queue_burst(cci_dev, c_ctrl, queue, sync_en);
-		if (rc < 0) {
-			CAM_ERR(CAM_CCI,
-				"CCI%d_I2C_M%d_Q%d Failed in queueing i2c Burst write data for rc: %d",
-				cci_dev->soc_info.index, master, queue, rc);
-			goto ERROR;
-		}
-	} else {
-		rc = cam_cci_data_queue(cci_dev, c_ctrl, queue, sync_en);
-		if (rc < 0) {
-			CAM_ERR(CAM_CCI,
-				"CCI%d_I2C_M%d_Q%d Failed in queueing the data for rc: %d",
-				cci_dev->soc_info.index, master, queue, rc);
-			goto ERROR;
-		}
+	/*
+	 * Route burst writes through cam_cci_data_queue on cape/SM8475 to avoid
+	 * front sensor init failures with the sm8750 burst queue path.
+	 */
+	rc = cam_cci_data_queue(cci_dev, c_ctrl, queue, sync_en);
+	if (rc < 0) {
+		CAM_ERR(CAM_CCI,
+			"CCI%d_I2C_M%d_Q%d Failed in queueing the data for rc: %d",
+			cci_dev->soc_info.index, master, queue, rc);
+		goto ERROR;
 	}
 
 ERROR:
