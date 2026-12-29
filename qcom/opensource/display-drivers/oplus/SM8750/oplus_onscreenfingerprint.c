@@ -1954,9 +1954,9 @@ static int oplus_ofp_hbm_wait_handle(void *sde_connector, bool hbm_en)
 			}
 		}
 	} else {
-		/* wait 1 te ,then send hbm off cmds in the second half of the frame */
-		te_count = 1;
-		delay_us = (us_per_frame >> 1) + 700;
+		/* Flush HBM off immediately so panels do not flash after dim layer removal */
+		te_count = 0;
+		delay_us = 0;
 	}
 
 	OFP_INFO("te_count=%d, delay_us=%u\n", te_count, delay_us);
