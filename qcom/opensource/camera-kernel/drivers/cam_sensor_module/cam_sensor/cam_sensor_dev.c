@@ -88,16 +88,7 @@ static long cam_sensor_subdev_ioctl(struct v4l2_subdev *sd,
 		rc = cam_sensor_subdev_close_internal(sd, NULL);
 		break;
 	case VIDIOC_CAM_SENSOR_STATR:
-		break;
 	case VIDIOC_CAM_SENSOR_STOP:
-		if (s_ctrl) {
-			mutex_lock(&(s_ctrl->cam_sensor_mutex));
-			if (s_ctrl->sensor_state == CAM_SENSOR_START) {
-				cam_sensor_power_down(s_ctrl);
-				s_ctrl->sensor_state = CAM_SENSOR_ACQUIRE;
-			}
-			mutex_unlock(&(s_ctrl->cam_sensor_mutex));
-		}
 		break;
 	default:
 		CAM_ERR(CAM_SENSOR, "Invalid ioctl cmd: %d", cmd);
