@@ -2946,6 +2946,7 @@ bool oplus_ofp_backlight_filter(void *dsi_panel, unsigned int bl_level)
 				}
 			}
 			oplus_ofp_set_hbm_state(false);
+			oplus_hbm_pwm_state(panel, false);
 			OFP_DEBUG("backlight is 0, set hbm mode and hbm state to false\n");
 
 			if (p_oplus_ofp_params->aod_unlocking) {
@@ -3357,6 +3358,7 @@ int oplus_ofp_aod_off_handle(void *dsi_display)
 	OFP_INFO("aod off set backlight\n");
 	mutex_lock(&display->panel->panel_lock);
 	if ((display->panel->power_mode == SDE_MODE_DPMS_OFF)
+			|| (display->panel->oplus_panel.power_mode_early == SDE_MODE_DPMS_OFF)
 			|| !display->panel->panel_initialized) {
 		OFP_INFO("Dont set backlight when panel already power off");
 	} else {
@@ -3558,6 +3560,7 @@ int oplus_ofp_power_mode_handle(void *dsi_display, int power_mode)
 		p_oplus_ofp_params->hbm_enable = 0;
 		if (oplus_ofp_get_hbm_state()) {
 			oplus_ofp_set_hbm_state(false);
+			oplus_hbm_pwm_state(display->panel, false);
 		}
 		if (p_oplus_ofp_params->doze_active) {
 			p_oplus_ofp_params->doze_active = false;
